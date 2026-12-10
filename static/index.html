@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retinal Vessel Screening</title>
+<style>
+:root{color-scheme:light;--ink:#162d2b;--muted:#4e625f;--accent:#125f52;--border:#d1dfda;--bg:#f3f7f4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
+main,header div{max-width:1100px;margin:auto;padding-inline:clamp(1rem,5vw,3rem)}
+header{background:#123b35;color:#fff;padding:clamp(2rem,7vw,4.5rem) 0}
+h1{font-size:clamp(2.15rem,6vw,3.8rem);letter-spacing:-.055em;line-height:1.08;margin:0 0 .8rem}
+header p{color:#d4e8e1;max-width:45rem;margin:0}
+main{padding-block:1.5rem 3rem}
+.notice{padding:.8rem 1rem;background:#e4efe9;border-left:4px solid var(--accent);margin:0 0 1.35rem}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:1.15rem;align-items:start}
+article,details{background:#fff;border:1px solid var(--border);border-radius:1rem;padding:clamp(1rem,3vw,1.55rem);min-width:0}
+h2{margin:0 0 .4rem;font-size:1.35rem;letter-spacing:-.025em}
+p{margin:.35rem 0 1rem}
+.help{color:var(--muted)}
+label{display:block;font-weight:650;margin-bottom:.35rem}
+input{display:block;width:100%;font:inherit;color:inherit;background:#fff;border:1px solid #829c95;border-radius:.55rem;padding:.6rem}
+input::file-selector-button{font:inherit;border:0;border-radius:.35rem;background:#e4efe9;color:var(--ink);padding:.35rem .65rem;margin-right:.6rem;cursor:pointer}
+button{font:inherit;font-weight:650;cursor:pointer;border:1px solid var(--accent);border-radius:.55rem;background:var(--accent);color:white;padding:.6rem .85rem}
+button:disabled{opacity:.55;cursor:default}
+button.secondary{background:#fff;color:var(--accent)}
+:focus-visible{outline:3px solid #157e6e;outline-offset:3px}
+.actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.8rem}
+.preview{display:grid;place-items:center;margin-top:1rem;min-height:13rem;background:#18332e;border-radius:.75rem;overflow:hidden;color:#d4e8e1;text-align:center}
+.preview img{display:block;width:100%;max-height:24rem;object-fit:contain}
+[hidden]{display:none!important}
+#image-status{overflow-wrap:anywhere;margin:.55rem 0 0}
+.result{background:#e9f2ed;padding:1rem;margin-top:1rem;border-radius:.65rem}
+.screening-label{display:block;font-weight:750;font-size:1.15rem;margin-bottom:.55rem}
+.result[data-outcome="flagged"]{background:#fff1df;border:1px solid #d4a063}
+.result[data-outcome="flagged"] .screening-label{color:#743b12}
+.result strong{display:block;font-size:2rem;line-height:1.15;font-variant-numeric:tabular-nums}
+.result p{margin:.35rem 0 0}
+details{margin-top:1.15rem}
+summary{font-weight:650;cursor:pointer}
+details p:last-child{margin-bottom:0}
+.workflow{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0;margin:0 0 1.25rem}
+.workflow li{background:#fff;border:1px solid var(--border);border-radius:.5rem;padding:.35rem .7rem;font-size:.9rem}
+.report{margin-top:1.15rem}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.75rem}
+figure{margin:0}
+figure img{width:100%;display:block;background:#132e28;border-radius:.6rem;aspect-ratio:1}
+figcaption{margin-top:.35rem;font-weight:600}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:.55rem .4rem;border-bottom:1px solid var(--border)}
+tbody th{font-weight:550}
+progress{width:100%;accent-color:var(--accent);margin-top:.65rem}
+.report .grid{margin-top:1rem}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+</style>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div><h1>Retinal Vessel Screening</h1><p>Follow a fundus photograph from preprocessing and vessel segmentation to the experimental glaucoma screening score.</p></div></header>
+<main>
+<p class="notice"><strong>Research use only.</strong> This model score is clinically unvalidated and cannot rule out glaucoma.</p>
+<ol class="workflow" aria-label="Screening workflow">
+<li>Fundus image</li><li>Preprocessing</li><li>Attention U-Net</li><li>Probability map</li>
+<li>Binary mask</li><li>Vascular features</li><li>Classifier</li><li>Screening result</li>
+</ol>
+<div class="grid">
+<article aria-labelledby="photo-heading">
+<h2 id="photo-heading">Fundus image preview</h2>
+<p class="help" id="photo-help">Choose a JPEG, PNG, or WebP fundus image up to 15 MB. Inference runs on your computer.</p>
+<label for="photo">Choose a fundus image</label>
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-help">
+<div class="preview"><span id="placeholder">Your image preview will appear here</span><img id="preview" alt="Selected fundus photograph" hidden></div>
+<p id="image-status" role="status"></p>
+<div class="actions"><button id="analyze" type="button" disabled>Analyze image</button><button class="secondary" id="remove" type="button" hidden>Remove image</button></div>
+</article>
+<article aria-labelledby="score-heading">
+<h2 id="score-heading">Screening result</h2>
+<p class="help" id="pending">Choose a fundus image and select Analyze image to run the model.</p>
+<div id="result" class="result" role="status" aria-atomic="true" hidden>
+<span class="screening-label" id="screening-label"></span>
+<span>Experimental model score</span>
+<strong id="score"></strong>
+<progress id="meter" max="1" value="0" aria-label="Experimental model score"></progress>
+<p id="interpretation"></p>
+<p id="basis" class="help"></p>
+</div>
+</article>
+</div>
+<section id="report" class="report" hidden aria-labelledby="report-heading">
+<article>
+<h2 id="report-heading">Vessel maps</h2>
+<p class="help">Attention U-Net uses the green channel scaled to 0–1. The CLAHE view is provided for visual comparison.</p>
+<div class="map-grid">
+<figure><img id="map-green" alt="Resized fundus green channel"><figcaption>Green channel</figcaption></figure>
+<figure><img id="map-contrast" alt="Contrast-enhanced green channel"><figcaption>CLAHE preview</figcaption></figure>
+<figure><img id="map-probability" alt="Predicted vessel probabilities, with brighter pixels indicating higher values"><figcaption>Probability map</figcaption></figure>
+<figure><img id="map-mask" alt="Binary vessel mask at a vessel probability cutoff of 0.50"><figcaption>Binary mask</figcaption></figure>
+<figure><img id="map-skeleton" alt="Thinned vessel centerlines"><figcaption>Vessel skeleton</figcaption></figure>
+</div>
+</article>
+<div class="grid">
+<article>
+<h2>Vascular measurements</h2>
+<table><thead><tr><th scope="col">Measurement</th><th scope="col">Value</th></tr></thead>
+<tbody>
+<tr><th scope="row">Vessel density</th><td id="metric-density"></td></tr>
+<tr><th scope="row">Mean calibre estimate</th><td id="metric-calibre"></td></tr>
+<tr><th scope="row">Mean segment tortuosity</th><td id="metric-tortuosity"></td></tr>
+<tr><th scope="row">Branch junctions</th><td id="metric-junctions"></td></tr>
+</tbody></table>
+<p class="help" id="segments"></p>
+</article>
+<article>
+<h2>Classifier input</h2>
+<p>The fitted classifier uses vessel density. Calibre, tortuosity, and branch junctions are exploratory measurements computed from the predicted mask.</p>
+<p class="help">Calibre is measured in pixels on the resized image. Tortuosity is the mean path-length to endpoint-distance ratio for eligible skeleton segments.</p>
+</article>
+</div>
+</section>
+<details><summary>How the score works</summary>
+<p>The vessel model estimates the fraction of image pixels classified as blood vessels. The bundled classifier uses that measurement to calculate the experimental score. The score ranges from 0 to 1. The saved configuration uses a threshold of 0.50.</p>
+<p>In the saved 400-image batch, at that threshold the classifier detected 23 of 40 positive cases and flagged 63 of 360 negative cases.</p>
+</details>
+</main>
+</body>
+</html>
